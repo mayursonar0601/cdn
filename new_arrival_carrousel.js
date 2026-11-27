@@ -1,6 +1,6 @@
 /*!
  * Ourlib – New Arrivals 3D ring carousel for Koha OPAC
- * Version: 1.0.0
+ * Version: 1.1.0
  *
  * USAGE (per library)
  * -------------------
@@ -12,10 +12,11 @@
  *
  *    Optional: data-brand="#b71c1c"  data-title="New Arrivals"
  *              data-max="15"         data-autoplay="3000"
+ *              data-lift="1"   (how high the back covers rise: 0.6 low ... 1.6 high)
  *
- * 2) Load the script (OPACUserJS or after the div):
+ * 2) Load the script right below the div:
  *
- *    <script src="https://cdn.jsdelivr.net/gh/USER/REPO@1.0.0/new-arrivals.js"></script>
+ *    <script src="https://mayursonar0601.github.io/cdn/new_arrival_carrousel.js?v=2"></script>
  *
  * Only data-arrivals-report is required.
  *  - data-branches-report given  -> branch tabs (hidden if only 1 branch)
@@ -46,7 +47,8 @@
         autoplayMs: USER.autoplay != null ? USER.autoplay : 3000,
         noCover: USER.noCover || "https://erp.ourlib.in/files/no-cover-image.png",
         brand: USER.brand || "#dc3545",
-        title: USER.title || "New Arrivals"
+        title: USER.title || "New Arrivals",
+        lift: USER.lift || 1
     };
 
     /* Values written on the container (data-*) win over window.OURLIB_NA */
@@ -59,6 +61,7 @@
         if (d.title) CONFIG.title = d.title;
         if (d.max && !isNaN(+d.max)) CONFIG.maxBooks = +d.max;
         if (d.autoplay && !isNaN(+d.autoplay)) CONFIG.autoplayMs = +d.autoplay;
+        if (d.lift && !isNaN(+d.lift)) CONFIG.lift = +d.lift;
     }
 
     const MIN = 60 * 1000;
@@ -670,7 +673,7 @@
             const width = items[0].offsetWidth;
 
             rx = Math.min(ui.stage.clientWidth / 2 - width * 0.4, 560);
-            ry = Math.round(width * 0.62);
+            ry = Math.round(width * 1.1 * CONFIG.lift);
             ui.stage.style.height = `${Math.round(width * 1.5 + ry + 95)}px`;
 
             draw();
