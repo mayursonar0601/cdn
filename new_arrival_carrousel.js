@@ -1,6 +1,6 @@
 /*!
  * Ourlib – New Arrivals 3D ring carousel for Koha OPAC
- * Version: 1.3.0
+ * Version: 1.1.0
  *
  * USAGE (per library)
  * -------------------
@@ -12,26 +12,19 @@
  *
  *    Optional: data-brand="#b71c1c"  data-title="New Arrivals"
  *              data-max="15"         data-autoplay="3000"
- *              data-lift="0.9" (how high the back covers rise: 0.6 low ... 1.6 high)
+ *              data-lift="1"   (how high the back covers rise: 0.6 low ... 1.6 high)
  *
  * 2) Load the script right below the div:
  *
  *    <script src="https://mayursonar0601.github.io/cdn/new_arrival_carrousel.js?v=2"></script>
  *
  * Only data-arrivals-report is required.
+ *  - data-branches-report given  -> branch tabs (hidden if only 1 branch)
+ *  - data-branches-report absent -> loads all new arrivals, no tabs
  *
- * MODE A - report takes the library code as its SQL parameter (your query with
- *          WHERE i.homebranch = <<Library Code>>). Where do the tabs come from?
- *     data-branches="BVC,CDT,CDTL"   fixed list of library codes   (simplest)
- *     data-branches="auto"           read from /api/v1/public/libraries
- *     data-branches-report="34"      small report: SELECT branchcode FROM branches
- *     (none of these)                -> treated as MODE B
- *
- * MODE B - ONE report with NO parameter that returns a branchcode column:
- *     biblionumber, title, isbn, imagenumber (optional), branchcode
- *     tabs are built from the branch codes found in the rows.
- *
- * In every mode the tabs are hidden when there is only one library.
+ * Report 1 (branches)     -> must return a column: branchcode
+ * Report 2 (new arrivals) -> takes branchcode as the SQL parameter and returns:
+ *                            biblionumber, title, isbn, imagenumber (optional)
  */
 (function () {
     "use strict";
@@ -50,13 +43,12 @@
             branches: USER.branchesReport || null,
             newArrivals: USER.arrivalsReport || null
         },
-        maxBooks: USER.max || 30,
+        maxBooks: USER.max || 15,
         autoplayMs: USER.autoplay != null ? USER.autoplay : 3000,
         noCover: USER.noCover || "https://erp.ourlib.in/files/no-cover-image.png",
         brand: USER.brand || "#dc3545",
         title: USER.title || "New Arrivals",
-        lift: USER.lift || 0.9,
-        branches: USER.branches || ""
+        lift: USER.lift || 1
     };
 
     /* Values written on the container (data-*) win over window.OURLIB_NA */
@@ -70,7 +62,6 @@
         if (d.max && !isNaN(+d.max)) CONFIG.maxBooks = +d.max;
         if (d.autoplay && !isNaN(+d.autoplay)) CONFIG.autoplayMs = +d.autoplay;
         if (d.lift && !isNaN(+d.lift)) CONFIG.lift = +d.lift;
-        if (d.branches) CONFIG.branches = d.branches;
     }
 
     const MIN = 60 * 1000;
@@ -654,7 +645,6 @@
         let frame = 0;
         let timer = null;
         let requestId = 0;
-        let allRows = null;        // single-report mode: every row, filtered per tab
 
         const count = () => books.length;
         const current = () => ((Math.round(target) % count()) + count()) % count();
@@ -790,51 +780,6 @@
         }
 
 
-        /* Single-report mode: one report returns every branch, tabs are built from it */
-
-        function showFromRows(branch) {
-            const seen = {};
-
-            const list = allRows
-                .filter((row) => !branch || String(row.branchcode || "") === branch)
-                .filter((row) => {
-                    if (seen[row.biblionumber]) return false;
-                    seen[row.biblionumber] = true;
-                    return true;
-                })
-                .slice(0, CONFIG.maxBooks)
-                .map((row) => Object.assign({}, row, { title: row.title || "Untitled" }));
-
-            if (list.length) render(list);
-            else showMessage("No new arrivals found.");
-        }
-
-        async function loadAll() {
-            const id = ++requestId;
-
-            showMessage("Loading…");
-
-            try {
-                const rows = await getReport(CONFIG.reports.newArrivals, "");
-                if (id !== requestId) return;
-
-                allRows = rows.filter((row) => row && row.biblionumber);
-
-                if (!allRows.length) {
-                    showMessage("No new arrivals found.");
-                    return;
-                }
-
-                if (allRows.some((row) => row.branchcode)) buildTabs(allRows);
-                else showFromRows("");
-            } catch (error) {
-                if (id !== requestId) return;
-                console.error("New Arrivals:", error);
-                showMessage("Could not load new arrivals.");
-            }
-        }
-
-
         /* Navigation: buttons, keyboard, drag / swipe */
 
         ui.prev.addEventListener("click", () => { go(-1); startAutoplay(); });
@@ -911,8 +856,7 @@
                 el.classList.toggle("is-on", on);
                 el.setAttribute("aria-selected", on ? "true" : "false");
             });
-            if (allRows) showFromRows(tab.dataset.branch);
-            else load(tab.dataset.branch);
+            load(tab.dataset.branch);
         }
 
         function buildTabs(rows) {
@@ -943,8 +887,6 @@
 
         showMessage("Loading…");
 
-        const branchList = String(CONFIG.branches || "").trim();
-
         if (CONFIG.reports.branches) {
             getReport(CONFIG.reports.branches, "")
                 .then(buildTabs)
@@ -952,30 +894,8 @@
                     console.error("New Arrivals (branches):", error);
                     showMessage("Could not load libraries.");
                 });
-        } else if (branchList.toLowerCase() === "auto") {
-            fetch("/api/v1/public/libraries", {
-                credentials: "same-origin",
-                headers: { Accept: "application/json" }
-            })
-                .then((response) => {
-                    if (!response.ok) throw new Error("HTTP " + response.status);
-                    return response.json();
-                })
-                .then((list) => buildTabs(
-                    (Array.isArray(list) ? list : []).map((lib) => ({ branchcode: lib.library_id }))
-                ))
-                .catch((error) => {
-                    console.error("New Arrivals (libraries API):", error);
-                    showMessage("Could not load libraries. Use data-branches=\"CODE1,CODE2\" instead.");
-                });
-        } else if (branchList) {
-            buildTabs(
-                branchList.split(",")
-                    .map((code) => ({ branchcode: code.trim() }))
-                    .filter((row) => row.branchcode)
-            );
         } else {
-            loadAll();                             // one report: branches come from its rows
+            load("");                              // no branches report -> everything, no tabs
         }
     }
 
