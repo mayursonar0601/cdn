@@ -1,6 +1,6 @@
 /*!
  * Ourlib – New Arrivals 3D ring carousel for Koha OPAC
- * Version: 1.3.2
+ * Version: 1.3.3
  *
  * USAGE (per library)
  * -------------------
@@ -17,7 +17,7 @@
  *
  * 2) Load the script right below the div:
  *
- *    <script src="https://mayursonar0601.github.io/cdn/new_arrival_carrousel.js?v=3"></script>
+ *    <script src="https://mayursonar0601.github.io/cdn/new_arrival_carrousel.js?v=4"></script>
  *
  * Only data-arrivals-report is required.
  *
@@ -673,12 +673,12 @@
                 const depth = (Math.cos(angle) + 1) / 2;       // 1 = front, 0 = back
                 const x = Math.sin(angle) * rx;
                 const y = -(1 - depth) * ry;
-                const scale = 0.4 + 0.6 * depth;
+                const scale = 0.62 + 0.38 * depth;      // back covers stay big, not tiny
 
                 item.style.transform =
                     `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${scale.toFixed(3)})`;
                 item.style.zIndex = Math.round(depth * 100);
-                item.style.filter = `brightness(${(0.75 + 0.25 * depth).toFixed(2)})`;
+                item.style.filter = `brightness(${(0.8 + 0.2 * depth).toFixed(2)})`;
             });
         }
 
@@ -687,13 +687,16 @@
 
             const width = items[0].offsetWidth;
 
-            rx = Math.min(ui.stage.clientWidth / 2 - width * 0.4, 560);
+            /* ring width follows the number of covers, so spacing stays tight:
+               few books -> narrower ring, many books -> wider (up to the stage) */
+            const fit = ui.stage.clientWidth / 2 - width * 0.4;
+            rx = Math.max(width, Math.min(fit, 560, width * 0.2 * count()));
             const coverH = width * 1.5;
 
-            /* back covers sit just above the front row (like a ring seen from the front) */
-            ry = Math.round(width * 1.6 * CONFIG.lift);
+            /* back covers rise just above the front row, slightly overlapping it */
+            ry = Math.round(width * 1.3 * CONFIG.lift);
             ui.stage.style.height =
-                `${Math.round(28 + Math.max(coverH, ry + coverH * 0.4) + 10)}px`;
+                `${Math.round(28 + Math.max(coverH, ry + coverH * 0.62) + 10)}px`;
 
             draw();
         }
