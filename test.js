@@ -1,6 +1,6 @@
 /*!
  * Ourlib – New Arrivals 3D ring carousel for Koha OPAC
- * Version: 1.3.3
+ * Version: 1.1.0
  *
  * USAGE (per library)
  * -------------------
@@ -11,29 +11,20 @@
  *         data-arrivals-report="35"></div>
  *
  *    Optional: data-brand="#b71c1c"  data-title="New Arrivals"
- *              data-max="30"         data-autoplay="3000"
- *              data-lift="1"   (ring height: 0.6 flatter ... 1.4 taller, default 1)
- *              data-size="150" (front cover width in px)
+ *              data-max="15"         data-autoplay="3000"
+ *              data-lift="1"   (how high the back covers rise: 0.6 low ... 1.6 high)
  *
  * 2) Load the script right below the div:
  *
- *    <script src="https://mayursonar0601.github.io/cdn/new_arrival_carrousel.js?v=4"></script>
+ *    <script src="https://mayursonar0601.github.io/cdn/new_arrival_carrousel.js?v=2"></script>
  *
  * Only data-arrivals-report is required.
+ *  - data-branches-report given  -> branch tabs (hidden if only 1 branch)
+ *  - data-branches-report absent -> loads all new arrivals, no tabs
  *
- * MODE A - report takes the library code as its SQL parameter (your query with
- *          WHERE i.homebranch = <<Library Code>>). Where do the tabs come from?
- *     data-branches="BVC,CDT,CDTL"   fixed list of library codes   (simplest)
- *     data-branches="auto"           read from /api/v1/public/libraries
- *     data-branches-report="34"      small report: SELECT branchcode FROM branches
- *     (none of these)                -> treated as MODE B
- *
- * MODE B - ONE report with NO parameter that returns a branchcode column:
- *     biblionumber, title, isbn, imagenumber (optional), branchcode,
- *     branchname (optional, shown as tooltip on the tab)
- *     tabs are built from the branch codes found in the rows.
- *
- * In every mode the tabs are hidden when there is only one library.
+ * Report 1 (branches)     -> must return a column: branchcode
+ * Report 2 (new arrivals) -> takes branchcode as the SQL parameter and returns:
+ *                            biblionumber, title, isbn, imagenumber (optional)
  */
 (function () {
     "use strict";
@@ -52,14 +43,12 @@
             branches: USER.branchesReport || null,
             newArrivals: USER.arrivalsReport || null
         },
-        maxBooks: USER.max || 30,
+        maxBooks: USER.max || 15,
         autoplayMs: USER.autoplay != null ? USER.autoplay : 3000,
         noCover: USER.noCover || "https://erp.ourlib.in/files/no-cover-image.png",
         brand: USER.brand || "#dc3545",
         title: USER.title || "New Arrivals",
-        lift: USER.lift || 1,
-        size: USER.size || 0,
-        branches: USER.branches || ""
+        lift: USER.lift || 1
     };
 
     /* Values written on the container (data-*) win over window.OURLIB_NA */
@@ -73,8 +62,6 @@
         if (d.max && !isNaN(+d.max)) CONFIG.maxBooks = +d.max;
         if (d.autoplay && !isNaN(+d.autoplay)) CONFIG.autoplayMs = +d.autoplay;
         if (d.lift && !isNaN(+d.lift)) CONFIG.lift = +d.lift;
-        if (d.size && !isNaN(+d.size)) CONFIG.size = +d.size;
-        if (d.branches) CONFIG.branches = d.branches;
     }
 
     const MIN = 60 * 1000;
@@ -515,7 +502,7 @@
             .ourlib-na__item {
                 position: absolute;
                 left: 50%;
-                bottom: 28px;
+                bottom: 95px;
                 display: block;
                 width: var(--na-w);
                 height: calc(var(--na-w) * 1.5);
@@ -622,7 +609,6 @@
 
         section.style.setProperty("--na-brand", CONFIG.brand);
         section.style.setProperty("--na-brand-text", textOn(CONFIG.brand));
-        if (CONFIG.size) section.style.setProperty("--na-w", CONFIG.size + "px");
 
         return {
             tabs: q(".ourlib-na__tabs"),
@@ -659,7 +645,6 @@
         let frame = 0;
         let timer = null;
         let requestId = 0;
-        let allRows = null;        // single-report mode: every row, filtered per tab
 
         const count = () => books.length;
         const current = () => ((Math.round(target) % count()) + count()) % count();
@@ -673,12 +658,12 @@
                 const depth = (Math.cos(angle) + 1) / 2;       // 1 = front, 0 = back
                 const x = Math.sin(angle) * rx;
                 const y = -(1 - depth) * ry;
-                const scale = 0.62 + 0.38 * depth;      // back covers stay big, not tiny
+                const scale = 0.5 + 0.5 * depth;
 
                 item.style.transform =
                     `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${scale.toFixed(3)})`;
                 item.style.zIndex = Math.round(depth * 100);
-                item.style.filter = `brightness(${(0.8 + 0.2 * depth).toFixed(2)})`;
+                item.style.filter = `brightness(${(0.6 + 0.4 * depth).toFixed(2)})`;
             });
         }
 
@@ -687,16 +672,9 @@
 
             const width = items[0].offsetWidth;
 
-            /* ring width follows the number of covers, so spacing stays tight:
-               few books -> narrower ring, many books -> wider (up to the stage) */
-            const fit = ui.stage.clientWidth / 2 - width * 0.4;
-            rx = Math.max(width, Math.min(fit, 560, width * 0.2 * count()));
-            const coverH = width * 1.5;
-
-            /* back covers rise just above the front row, slightly overlapping it */
-            ry = Math.round(width * 1.3 * CONFIG.lift);
-            ui.stage.style.height =
-                `${Math.round(28 + Math.max(coverH, ry + coverH * 0.62) + 10)}px`;
+            rx = Math.min(ui.stage.clientWidth / 2 - width * 0.4, 560);
+            ry = Math.round(width * 1.65 * CONFIG.lift);
+            ui.stage.style.height = `${Math.round(width * 1.5 + ry + 95)}px`;
 
             draw();
         }
@@ -802,51 +780,6 @@
         }
 
 
-        /* Single-report mode: one report returns every branch, tabs are built from it */
-
-        function showFromRows(branch) {
-            const seen = {};
-
-            const list = allRows
-                .filter((row) => !branch || String(row.branchcode || "") === branch)
-                .filter((row) => {
-                    if (seen[row.biblionumber]) return false;
-                    seen[row.biblionumber] = true;
-                    return true;
-                })
-                .slice(0, CONFIG.maxBooks)
-                .map((row) => Object.assign({}, row, { title: row.title || "Untitled" }));
-
-            if (list.length) render(list);
-            else showMessage("No new arrivals found.");
-        }
-
-        async function loadAll() {
-            const id = ++requestId;
-
-            showMessage("Loading…");
-
-            try {
-                const rows = await getReport(CONFIG.reports.newArrivals, "");
-                if (id !== requestId) return;
-
-                allRows = rows.filter((row) => row && row.biblionumber);
-
-                if (!allRows.length) {
-                    showMessage("No new arrivals found.");
-                    return;
-                }
-
-                if (allRows.some((row) => row.branchcode)) buildTabs(allRows);
-                else showFromRows("");
-            } catch (error) {
-                if (id !== requestId) return;
-                console.error("New Arrivals:", error);
-                showMessage("Could not load new arrivals.");
-            }
-        }
-
-
         /* Navigation: buttons, keyboard, drag / swipe */
 
         ui.prev.addEventListener("click", () => { go(-1); startAutoplay(); });
@@ -923,8 +856,7 @@
                 el.classList.toggle("is-on", on);
                 el.setAttribute("aria-selected", on ? "true" : "false");
             });
-            if (allRows) showFromRows(tab.dataset.branch);
-            else load(tab.dataset.branch);
+            load(tab.dataset.branch);
         }
 
         function buildTabs(rows) {
@@ -937,16 +869,9 @@
                 return;
             }
 
-            const names = {};
-            rows.forEach((row) => {
-                const code = row.branchcode || row.code;
-                if (code && row.branchname) names[code] = row.branchname;
-            });
-
             ui.tabs.innerHTML = codes.map((code) => `
                 <button type="button" role="tab"
                         class="ourlib-na__tab"
-                        title="${esc(names[code] || code)}"
                         data-branch="${esc(code)}">${esc(code)}</button>
             `).join("");
 
@@ -962,8 +887,6 @@
 
         showMessage("Loading…");
 
-        const branchList = String(CONFIG.branches || "").trim();
-
         if (CONFIG.reports.branches) {
             getReport(CONFIG.reports.branches, "")
                 .then(buildTabs)
@@ -971,30 +894,8 @@
                     console.error("New Arrivals (branches):", error);
                     showMessage("Could not load libraries.");
                 });
-        } else if (branchList.toLowerCase() === "auto") {
-            fetch("/api/v1/public/libraries", {
-                credentials: "same-origin",
-                headers: { Accept: "application/json" }
-            })
-                .then((response) => {
-                    if (!response.ok) throw new Error("HTTP " + response.status);
-                    return response.json();
-                })
-                .then((list) => buildTabs(
-                    (Array.isArray(list) ? list : []).map((lib) => ({ branchcode: lib.library_id }))
-                ))
-                .catch((error) => {
-                    console.error("New Arrivals (libraries API):", error);
-                    showMessage("Could not load libraries. Use data-branches=\"CODE1,CODE2\" instead.");
-                });
-        } else if (branchList) {
-            buildTabs(
-                branchList.split(",")
-                    .map((code) => ({ branchcode: code.trim() }))
-                    .filter((row) => row.branchcode)
-            );
         } else {
-            loadAll();                             // one report: branches come from its rows
+            load("");                              // no branches report -> everything, no tabs
         }
     }
 
