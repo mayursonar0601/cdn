@@ -446,7 +446,7 @@
                 gap: .5rem;
                 justify-content: center;
                 padding: 0 1rem;
-                margin-top: 25px;
+                margin: 25px 0;
             }
             .ourlib-na__tabs[hidden] { display: none; }
             .ourlib-na__tab {
