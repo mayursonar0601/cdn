@@ -1,31 +1,3 @@
-/*!
- * Ourlib – New Arrivals 3D ring carousel for Koha OPAC
- * Version: 1.1.1
- *
- * USAGE (per library)
- * -------------------
- * 1) Put this where you want the carousel (News block / HTML customization):
- *
- *    <div id="ourlib-new-arrivals"
- *         data-branches-report="34"
- *         data-arrivals-report="35"></div>
- *
- *    Optional: data-brand="#b71c1c"  data-title="New Arrivals"
- *              data-max="20"         data-autoplay="3000"
- *              data-lift="1"   (how high the back covers rise: 0.6 low ... 1.6 high)
- *
- * 2) Load the script right below the div:
- *
- *    <script src="https://mayursonar0601.github.io/cdn/new_arrival_carrousel.js?v=3"></script>
- *
- * Only data-arrivals-report is required.
- *  - data-branches-report given  -> branch tabs (hidden if only 1 branch)
- *  - data-branches-report absent -> loads all new arrivals, no tabs
- *
- * Report 1 (branches)     -> must return a column: branchcode
- * Report 2 (new arrivals) -> takes branchcode as the SQL parameter and returns:
- *                            biblionumber, title, isbn, imagenumber (optional)
- */
 (function () {
     "use strict";
 
@@ -474,6 +446,7 @@
                 gap: .5rem;
                 justify-content: center;
                 padding: 0 1rem;
+                margin-top: 25px;
             }
             .ourlib-na__tabs[hidden] { display: none; }
             .ourlib-na__tab {
