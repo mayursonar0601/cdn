@@ -1,6 +1,6 @@
 /*!
  * Ourlib – New Arrivals 3D ring carousel for Koha OPAC
- * Version: 1.3.0
+ * Version: 1.3.1
  *
  * USAGE (per library)
  * -------------------
@@ -28,7 +28,8 @@
  *     (none of these)                -> treated as MODE B
  *
  * MODE B - ONE report with NO parameter that returns a branchcode column:
- *     biblionumber, title, isbn, imagenumber (optional), branchcode
+ *     biblionumber, title, isbn, imagenumber (optional), branchcode,
+ *     branchname (optional, shown as tooltip on the tab)
  *     tabs are built from the branch codes found in the rows.
  *
  * In every mode the tabs are hidden when there is only one library.
@@ -925,9 +926,16 @@
                 return;
             }
 
+            const names = {};
+            rows.forEach((row) => {
+                const code = row.branchcode || row.code;
+                if (code && row.branchname) names[code] = row.branchname;
+            });
+
             ui.tabs.innerHTML = codes.map((code) => `
                 <button type="button" role="tab"
                         class="ourlib-na__tab"
+                        title="${esc(names[code] || code)}"
                         data-branch="${esc(code)}">${esc(code)}</button>
             `).join("");
 
