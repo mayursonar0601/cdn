@@ -672,7 +672,7 @@
 
             const width = items[0].offsetWidth;
 
-            rx = Math.min(ui.stage.clientWidth / 2 - width * 0.4, 560);
+            rx = Math.min(ui.stage.clientWidth / 2 - width * 0.9, 560);
             const coverH = width * 1.5;
 
             /* back covers sit just above the front row (like a ring seen from the front) */
