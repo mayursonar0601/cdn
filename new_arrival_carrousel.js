@@ -1,31 +1,3 @@
-/*!
- * Ourlib – New Arrivals 3D ring carousel for Koha OPAC
- * Version: 1.1.0
- *
- * USAGE (per library)
- * -------------------
- * 1) Put this where you want the carousel (News block / HTML customization):
- *
- *    <div id="ourlib-new-arrivals"
- *         data-branches-report="34"
- *         data-arrivals-report="35"></div>
- *
- *    Optional: data-brand="#b71c1c"  data-title="New Arrivals"
- *              data-max="15"         data-autoplay="3000"
- *              data-lift="1"   (how high the back covers rise: 0.6 low ... 1.6 high)
- *
- * 2) Load the script right below the div:
- *
- *    <script src="https://mayursonar0601.github.io/cdn/new_arrival_carrousel.js?v=2"></script>
- *
- * Only data-arrivals-report is required.
- *  - data-branches-report given  -> branch tabs (hidden if only 1 branch)
- *  - data-branches-report absent -> loads all new arrivals, no tabs
- *
- * Report 1 (branches)     -> must return a column: branchcode
- * Report 2 (new arrivals) -> takes branchcode as the SQL parameter and returns:
- *                            biblionumber, title, isbn, imagenumber (optional)
- */
 (function () {
     "use strict";
 
@@ -474,6 +446,7 @@
                 gap: .5rem;
                 justify-content: center;
                 padding: 0 1rem;
+                margin: 25px 0;
             }
             .ourlib-na__tabs[hidden] { display: none; }
             .ourlib-na__tab {
@@ -502,7 +475,7 @@
             .ourlib-na__item {
                 position: absolute;
                 left: 50%;
-                bottom: 95px;
+                bottom: 28px;
                 display: block;
                 width: var(--na-w);
                 height: calc(var(--na-w) * 1.5);
@@ -658,12 +631,12 @@
                 const depth = (Math.cos(angle) + 1) / 2;       // 1 = front, 0 = back
                 const x = Math.sin(angle) * rx;
                 const y = -(1 - depth) * ry;
-                const scale = 0.5 + 0.5 * depth;
+                const scale = 0.4 + 0.6 * depth;
 
                 item.style.transform =
                     `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${scale.toFixed(3)})`;
                 item.style.zIndex = Math.round(depth * 100);
-                item.style.filter = `brightness(${(0.6 + 0.4 * depth).toFixed(2)})`;
+                item.style.filter = `brightness(${(0.75 + 0.25 * depth).toFixed(2)})`;
             });
         }
 
@@ -672,9 +645,13 @@
 
             const width = items[0].offsetWidth;
 
-            rx = Math.min(ui.stage.clientWidth / 2 - width * 0.4, 560);
-            ry = Math.round(width * 1.1 * CONFIG.lift);
-            ui.stage.style.height = `${Math.round(width * 1.5 + ry + 95)}px`;
+            rx = Math.min(ui.stage.clientWidth / 2 - width * 0.6, 560);
+            const coverH = width * 1.5;
+
+            /* back covers sit just above the front row (like a ring seen from the front) */
+            ry = Math.round(width * 1.6 * CONFIG.lift);
+            ui.stage.style.height =
+                `${Math.round(28 + Math.max(coverH, ry + coverH * 0.4) + 10)}px`;
 
             draw();
         }
